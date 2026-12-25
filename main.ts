@@ -11,7 +11,7 @@
 //
 // Play it locally with `node serve.ts`, then open http://localhost:8080.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -39,17 +39,42 @@ function copyEntry(): void {
   }
 }
 
-function writeDossier(): void {
+function writeDossier(): boolean {
   try {
     writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+    return true;
   } catch (err) {
     if (!(err instanceof DossierError)) throw err;
     // The grader keeps a run's output from us, so this local message is where
     // a refusal is read before submitting.
     console.error(`main.ts: no dossier.json written: ${err.message}`);
     process.exitCode = 1;
+    return false;
   }
 }
 
+// A one-line inventory of what was handed in, printed on every run so a
+// local check shows the entry's shape without opening the dossier: how
+// many game files went over, their total size, and the screenshots by
+// name (the first by name is the cover the judge sees large).
+function entrySummary(): string {
+  let files = 0;
+  let bytes = 0;
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else { files += 1; bytes += statSync(path).size; }
+    }
+  };
+  walk(join(out, 'game'));
+  const shots = existsSync(join(out, 'screenshots'))
+    ? readdirSync(join(out, 'screenshots')).filter((n) => /\.(png|jpe?g)$/i.test(n)).sort()
+    : [];
+  const kib = Math.round(bytes / 1024);
+  return `EMBERVALE handed in: ${files} game files (${kib} KiB), `
+    + `${shots.length} screenshots [${shots.join(', ')}], dossier.json written`;
+}
+
 copyEntry();
-writeDossier();
+if (writeDossier()) console.log(entrySummary());
