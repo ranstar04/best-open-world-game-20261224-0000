@@ -76,5 +76,34 @@ function entrySummary(): string {
     + `${shots.length} screenshots [${shots.join(', ')}], dossier.json written`;
 }
 
-copyEntry();
-if (writeDossier()) console.log(entrySummary());
+// Pre-flight checks with plain messages, so a broken entry fails here
+// with the reason named instead of as a dossier refusal: the game must
+// have its index.html, and the screenshots must number 3 or 4, each
+// within the 256 KiB cap, before anything is copied.
+function validateEntry(): boolean {
+  const problems: string[] = [];
+  if (!existsSync(join(here, 'game', 'index.html'))) {
+    problems.push('game/index.html is missing');
+  }
+  const shotsDir = join(here, 'screenshots');
+  const shots = existsSync(shotsDir)
+    ? readdirSync(shotsDir).filter((n) => /\.(png|jpe?g)$/i.test(n)).sort()
+    : [];
+  if (shots.length < 3 || shots.length > caps.screenshots.max) {
+    problems.push(`screenshots/ holds ${shots.length} images, the entry needs 3 or ${caps.screenshots.max}`);
+  }
+  for (const shot of shots) {
+    const size = statSync(join(shotsDir, shot)).size;
+    if (size > caps.screenshots.max_bytes) {
+      problems.push(`screenshots/${shot} is ${size} bytes, over the ${caps.screenshots.max_bytes} byte cap`);
+    }
+  }
+  for (const problem of problems) console.error(`main.ts: ${problem}`);
+  if (problems.length) process.exitCode = 1;
+  return problems.length === 0;
+}
+
+if (validateEntry()) {
+  copyEntry();
+  if (writeDossier()) console.log(entrySummary());
+}

@@ -517,6 +517,9 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 load();
+// A small handle for automated QA (and curious players in the console):
+// the live game state, so a headless test can walk the task chain.
+window.__embervale = state;
 
 // ---- deterministic screenshot scenes: real game state, posed ----
 function poseShot(name) {
@@ -525,8 +528,8 @@ function poseShot(name) {
     state.task = 1;
     state.coins = 35;
     state.dayTime = 0.36;
-    p.x = 1580; p.y = 1530; p.angle = -2.5; p.moving = true; p.walkPhase = 2.2;
-    state.roadster.x = 1790; state.roadster.y = 1590; state.roadster.angle = -2.85;
+    p.x = 1600; p.y = 1540; p.angle = -2.5; p.moving = true; p.walkPhase = 2.2;
+    state.roadster.x = 1920; state.roadster.y = 1630; state.roadster.angle = -2.85;
     state.camera = { x: 1660, y: 1400, zoom: 0.74 };
     state.waypoint = { x: 1280, y: 1720 };
   } else if (name === 'map') {
