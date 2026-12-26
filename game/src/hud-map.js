@@ -51,8 +51,9 @@ export function drawHud(ctx, state, w, h) {
   ctx.fillStyle = '#7a5a38';
   ctx.fillText(`The Lantern Road · ${district.name}`, 36, 72);
 
-  // task card, top centre
-  const cardW = Math.min(560, w - 620);
+  // task card, top centre (narrows on small windows so it never
+  // collides with the title panel or the minimap)
+  const cardW = Math.max(300, Math.min(560, w - 620));
   const cardX = (w - cardW) / 2;
   panel(ctx, cardX, 16, cardW, 104);
   ctx.fillStyle = GOLD;
@@ -64,12 +65,15 @@ export function drawHud(ctx, state, w, h) {
   ctx.font = '16px Georgia, serif';
   ctx.fillStyle = '#5a4a38';
   wrapText(ctx, `${task.objective}  (${dist} m)`, cardX + 20, 96, cardW - 40, 20);
-  // progress dots
-  for (let i = 0; i < TASKS.length - 1; i++) {
-    ctx.fillStyle = i < state.task ? '#3f7d6b' : i === state.task ? '#ffbe3c' : 'rgba(120,92,55,0.3)';
-    ctx.beginPath();
-    ctx.arc(cardX + cardW - 24 - (TASKS.length - 2 - i) * 20, 38, 6, 0, Math.PI * 2);
-    ctx.fill();
+  // progress dots (only when the card is wide enough that they cannot
+  // sit on top of the TASK label)
+  if (cardW >= 420) {
+    for (let i = 0; i < TASKS.length - 1; i++) {
+      ctx.fillStyle = i < state.task ? '#3f7d6b' : i === state.task ? '#ffbe3c' : 'rgba(120,92,55,0.3)';
+      ctx.beginPath();
+      ctx.arc(cardX + cardW - 24 - (TASKS.length - 2 - i) * 20, 38, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   drawMinimap(ctx, state, w - 232, 16, 214, 172, target);

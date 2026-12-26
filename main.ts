@@ -11,7 +11,7 @@
 //
 // Play it locally with `node serve.ts`, then open http://localhost:8080.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -76,6 +76,25 @@ function entrySummary(): string {
     + `${shots.length} screenshots [${shots.join(', ')}], dossier.json written`;
 }
 
+// Width and height from a JPEG's start-of-frame segment, or null when
+// the file is not a JPEG this scan can read (the dossier builder has
+// the final word either way).
+function jpegDimensions(path: string): [number, number] | null {
+  const buf = readFileSync(path);
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    const length = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+    }
+    i += 2 + length;
+  }
+  return null;
+}
+
 // Pre-flight checks with plain messages, so a broken entry fails here
 // with the reason named instead of as a dossier refusal: the game must
 // have its index.html, and the screenshots must number 3 or 4, each
@@ -96,6 +115,10 @@ function validateEntry(): boolean {
     const size = statSync(join(shotsDir, shot)).size;
     if (size > caps.screenshots.max_bytes) {
       problems.push(`screenshots/${shot} is ${size} bytes, over the ${caps.screenshots.max_bytes} byte cap`);
+    }
+    const dims = jpegDimensions(join(shotsDir, shot));
+    if (dims && (Math.max(...dims) > 1280 || Math.min(...dims) < 480)) {
+      problems.push(`screenshots/${shot} is ${dims[0]}x${dims[1]}, outside 480..1280 on a side`);
     }
   }
   for (const problem of problems) console.error(`main.ts: ${problem}`);
